@@ -1,0 +1,1259 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+<meta name="theme-color" content="#080c10"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="black"/>
+<meta name="apple-mobile-web-app-title" content="NEXUS"/>
+<link rel="manifest" href="manifest.json"/>
+<title>NEXUS — AI Company OS</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=JetBrains+Mono:wght@300;400;500&display=swap" rel="stylesheet"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+<style>
+:root {
+  --bg:        #080c10;
+  --bg2:       #0d1117;
+  --bg3:       #131a22;
+  --border:    rgba(0,255,170,0.12);
+  --border2:   rgba(255,255,255,0.06);
+  --green:     #00ffaa;
+  --green2:    #00cc88;
+  --amber:     #ffb800;
+  --red:       #ff4d6a;
+  --blue:      #4da6ff;
+  --purple:    #b06dff;
+  --text:      #d4dde8;
+  --muted:     #4a5568;
+  --mono:      'JetBrains Mono', monospace;
+  --sans:      'Syne', sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;background:var(--bg)}
+
+/* ── SCANLINE OVERLAY ── */
+body::after{
+  content:'';position:fixed;inset:0;pointer-events:none;z-index:9999;
+  background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,0.03) 2px,rgba(0,0,0,0.03) 4px);
+}
+
+/* ── LAYOUT ── */
+#app{display:flex;flex-direction:column;height:100%;position:relative}
+
+/* ── TOPBAR ── */
+#topbar{
+  flex-shrink:0;
+  height:52px;
+  background:var(--bg2);
+  border-bottom:1px solid var(--border);
+  display:flex;align-items:center;padding:0 16px;gap:12px;
+  position:relative;z-index:50;
+}
+.logo-mark{
+  font-family:var(--sans);font-size:15px;font-weight:800;
+  color:var(--green);letter-spacing:2px;
+  text-shadow:0 0 20px rgba(0,255,170,0.4);
+}
+.logo-sub{font-family:var(--mono);font-size:9px;color:var(--muted);letter-spacing:1px;margin-top:1px}
+.topbar-sep{flex:1}
+#clock{font-family:var(--mono);font-size:11px;color:var(--muted)}
+.status-dot{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 8px var(--green);animation:blink 2s infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:0.3}}
+
+/* ── TABS ── */
+#tabs{
+  flex-shrink:0;
+  display:flex;
+  background:var(--bg2);
+  border-bottom:1px solid var(--border);
+  overflow-x:auto;scrollbar-width:none;
+}
+#tabs::-webkit-scrollbar{display:none}
+.tab{
+  flex-shrink:0;
+  padding:10px 16px;
+  font-family:var(--mono);font-size:10px;font-weight:500;
+  color:var(--muted);letter-spacing:0.5px;
+  border-bottom:2px solid transparent;
+  cursor:pointer;transition:all 0.2s;
+  white-space:nowrap;
+}
+.tab.active{color:var(--green);border-bottom-color:var(--green)}
+.tab:hover:not(.active){color:var(--text)}
+.tab-badge{
+  display:inline-block;background:var(--red);color:#fff;
+  border-radius:8px;padding:1px 5px;font-size:9px;margin-left:4px;
+}
+
+/* ── PAGES ── */
+#pages{flex:1;overflow:hidden;position:relative}
+.page{
+  position:absolute;inset:0;overflow-y:auto;
+  padding:16px;display:none;
+  scrollbar-width:thin;scrollbar-color:var(--border) transparent;
+}
+.page.active{display:flex;flex-direction:column;gap:14px}
+.page::-webkit-scrollbar{width:3px}
+.page::-webkit-scrollbar-thumb{background:var(--border)}
+
+/* ── CARDS ── */
+.card{
+  background:var(--bg2);
+  border:1px solid var(--border2);
+  border-radius:8px;
+  padding:14px;
+  position:relative;
+  overflow:hidden;
+}
+.card::before{
+  content:'';position:absolute;top:0;left:0;right:0;height:1px;
+  background:linear-gradient(90deg,transparent,var(--green),transparent);
+  opacity:0.3;
+}
+.card-title{
+  font-family:var(--mono);font-size:9px;font-weight:500;
+  color:var(--muted);letter-spacing:1.5px;text-transform:uppercase;
+  margin-bottom:10px;display:flex;align-items:center;gap:6px;
+}
+.card-title::before{content:'//';color:var(--green);opacity:0.6}
+
+/* ── STAT GRID ── */
+.stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stat-box{
+  background:var(--bg3);border:1px solid var(--border2);
+  border-radius:6px;padding:12px;
+}
+.stat-label{font-family:var(--mono);font-size:9px;color:var(--muted);letter-spacing:0.5px;margin-bottom:4px}
+.stat-val{font-family:var(--sans);font-size:22px;font-weight:800;color:var(--green)}
+.stat-sub{font-family:var(--mono);font-size:9px;color:var(--muted);margin-top:2px}
+
+/* ── AGENTS ── */
+.agent-grid{display:flex;flex-direction:column;gap:8px}
+.agent-row{
+  display:flex;align-items:center;gap:10px;
+  background:var(--bg3);border:1px solid var(--border2);
+  border-radius:6px;padding:10px 12px;
+  transition:border-color 0.2s;
+}
+.agent-row.active-agent{border-color:currentColor;box-shadow:0 0 12px rgba(0,255,170,0.1)}
+.agent-emoji{font-size:20px;width:32px;text-align:center}
+.agent-info{flex:1}
+.agent-name{font-family:var(--sans);font-size:13px;font-weight:700;color:var(--text)}
+.agent-role{font-family:var(--mono);font-size:9px;color:var(--muted);margin-top:1px}
+.agent-status{font-family:var(--mono);font-size:9px;padding:3px 8px;border-radius:20px;border:1px solid}
+
+/* ── CHAT ── */
+#chatFeed{
+  flex:1;overflow-y:auto;
+  display:flex;flex-direction:column;gap:8px;
+  min-height:200px;
+  scrollbar-width:thin;scrollbar-color:var(--border) transparent;
+}
+#chatFeed::-webkit-scrollbar{width:3px}
+#chatFeed::-webkit-scrollbar-thumb{background:var(--border)}
+.chat-msg{
+  display:flex;gap:8px;
+  animation:fadeUp 0.25s ease;
+}
+@keyframes fadeUp{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+.chat-ava{
+  width:28px;height:28px;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;
+  font-size:14px;flex-shrink:0;border:1px solid;
+  background:var(--bg3);margin-top:2px;
+}
+.chat-body{flex:1}
+.chat-meta{display:flex;align-items:baseline;gap:6px;margin-bottom:3px}
+.chat-author{font-family:var(--sans);font-size:11px;font-weight:700}
+.chat-time{font-family:var(--mono);font-size:9px;color:var(--muted)}
+.chat-text{
+  font-family:var(--mono);font-size:11.5px;line-height:1.7;
+  color:#a8b8c8;
+  background:var(--bg3);border-radius:2px 8px 8px 8px;
+  padding:8px 10px;border-left:2px solid;
+}
+.chat-system{
+  text-align:center;
+  font-family:var(--mono);font-size:9px;color:var(--muted);
+  padding:4px 0;letter-spacing:0.5px;
+}
+.chat-announce{
+  background:linear-gradient(135deg,rgba(0,255,170,0.08),rgba(77,166,255,0.05));
+  border:1px solid rgba(0,255,170,0.2);
+  border-radius:6px;padding:8px 12px;
+  font-family:var(--mono);font-size:11px;
+  color:var(--green);text-align:center;
+  font-weight:500;
+}
+.thinking-bar{
+  font-family:var(--mono);font-size:10px;color:var(--muted);
+  display:flex;align-items:center;gap:6px;padding:4px 0;
+}
+.t-dots span{
+  display:inline-block;width:3px;height:10px;background:var(--green);
+  border-radius:2px;margin:0 1px;
+  animation:bar 0.6s infinite;opacity:0.3;
+}
+.t-dots span:nth-child(2){animation-delay:0.15s}
+.t-dots span:nth-child(3){animation-delay:0.3s}
+@keyframes bar{0%,100%{height:4px;opacity:0.3}50%{height:12px;opacity:1}}
+
+/* ── APPROVAL QUEUE ── */
+.approval-item{
+  background:var(--bg3);border:1px solid var(--border2);
+  border-radius:8px;padding:14px;
+  display:flex;flex-direction:column;gap:10px;
+}
+.approval-header{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.approval-type{
+  font-family:var(--mono);font-size:9px;letter-spacing:1px;
+  padding:3px 8px;border-radius:20px;
+  background:rgba(255,184,0,0.1);color:var(--amber);
+  border:1px solid rgba(255,184,0,0.3);
+}
+.approval-title{font-family:var(--sans);font-size:14px;font-weight:700;color:var(--text);margin-top:4px}
+.approval-desc{font-family:var(--mono);font-size:10.5px;color:var(--muted);line-height:1.6}
+.approval-meta{display:flex;gap:8px;flex-wrap:wrap}
+.meta-tag{
+  font-family:var(--mono);font-size:9px;
+  padding:2px 8px;border-radius:4px;
+  background:var(--bg2);color:var(--muted);
+  border:1px solid var(--border2);
+}
+.approval-actions{display:flex;gap:8px}
+.btn-approve{
+  flex:1;background:rgba(0,255,170,0.1);color:var(--green);
+  border:1px solid rgba(0,255,170,0.3);
+  padding:10px;border-radius:6px;
+  font-family:var(--mono);font-size:11px;font-weight:500;
+  cursor:pointer;transition:all 0.2s;
+}
+.btn-approve:hover{background:rgba(0,255,170,0.2);box-shadow:0 0 16px rgba(0,255,170,0.15)}
+.btn-reject{
+  flex:1;background:rgba(255,77,106,0.1);color:var(--red);
+  border:1px solid rgba(255,77,106,0.3);
+  padding:10px;border-radius:6px;
+  font-family:var(--mono);font-size:11px;font-weight:500;
+  cursor:pointer;transition:all 0.2s;
+}
+.btn-reject:hover{background:rgba(255,77,106,0.2)}
+
+/* ── PRODUCT LIST ── */
+.product-item{
+  background:var(--bg3);border:1px solid var(--border2);
+  border-radius:8px;padding:12px;
+  display:flex;flex-direction:column;gap:8px;
+}
+.product-header{display:flex;justify-content:space-between;align-items:flex-start}
+.product-name{font-family:var(--sans);font-size:14px;font-weight:700;color:var(--text)}
+.product-price{font-family:var(--mono);font-size:13px;font-weight:500;color:var(--green)}
+.product-desc{font-family:var(--mono);font-size:10px;color:var(--muted);line-height:1.6}
+.product-actions{display:flex;gap:6px;flex-wrap:wrap}
+.btn-sm{
+  padding:6px 12px;border-radius:4px;font-family:var(--mono);font-size:10px;
+  cursor:pointer;border:1px solid;transition:all 0.2s;background:transparent;
+}
+.btn-green{color:var(--green);border-color:rgba(0,255,170,0.3)}
+.btn-green:hover{background:rgba(0,255,170,0.1)}
+.btn-blue{color:var(--blue);border-color:rgba(77,166,255,0.3)}
+.btn-blue:hover{background:rgba(77,166,255,0.1)}
+.btn-amber{color:var(--amber);border-color:rgba(255,184,0,0.3)}
+.btn-amber:hover{background:rgba(255,184,0,0.1)}
+.status-pill{
+  font-family:var(--mono);font-size:9px;padding:2px 8px;border-radius:20px;border:1px solid;
+  display:inline-flex;align-items:center;gap:4px;
+}
+
+/* ── LOG ── */
+.log-entry{
+  font-family:var(--mono);font-size:10px;
+  padding:6px 10px;border-radius:4px;
+  border-left:2px solid;
+  background:var(--bg3);
+  line-height:1.5;
+}
+.log-time{color:var(--muted);margin-right:8px}
+.log-info{border-color:var(--green);color:#8ab8a8}
+.log-warn{border-color:var(--amber);color:#b8a868}
+.log-success{border-color:var(--blue);color:#88a8c8}
+
+/* ── BIG ACTION BTN ── */
+.big-btn{
+  width:100%;padding:14px;border-radius:8px;
+  font-family:var(--sans);font-size:14px;font-weight:700;
+  cursor:pointer;border:none;transition:all 0.2s;
+  display:flex;align-items:center;justify-content:center;gap:8px;
+  letter-spacing:0.5px;
+}
+.big-btn-green{
+  background:var(--green);color:#000;
+  box-shadow:0 4px 20px rgba(0,255,170,0.2);
+}
+.big-btn-green:hover{transform:translateY(-1px);box-shadow:0 8px 28px rgba(0,255,170,0.3)}
+.big-btn-green:disabled{opacity:0.4;transform:none;cursor:not-allowed}
+.big-btn-outline{
+  background:transparent;color:var(--muted);
+  border:1px solid var(--border2)!important;
+}
+.big-btn-outline:hover{color:var(--text);border-color:rgba(255,255,255,0.15)!important}
+
+/* ── MODAL ── */
+#modal{
+  display:none;position:fixed;inset:0;z-index:200;
+  background:rgba(8,12,16,0.95);
+  flex-direction:column;
+  padding:20px 16px;
+  overflow-y:auto;
+}
+#modal.open{display:flex;flex-direction:column;gap:12px}
+.modal-header{display:flex;align-items:center;justify-content:space-between}
+.modal-title{font-family:var(--sans);font-size:16px;font-weight:800;color:var(--green)}
+.modal-close{
+  background:transparent;border:1px solid var(--border2);color:var(--muted);
+  width:32px;height:32px;border-radius:4px;cursor:pointer;
+  font-size:16px;display:flex;align-items:center;justify-content:center;
+}
+#modalContent{
+  font-family:var(--mono);font-size:11.5px;line-height:1.8;
+  color:#a8b8c8;white-space:pre-wrap;
+  background:var(--bg2);border:1px solid var(--border2);
+  border-radius:8px;padding:16px;flex:1;
+}
+#modalActions{display:flex;gap:8px}
+
+/* ── PROGRESS ── */
+#progressScreen{
+  display:none;position:fixed;inset:0;z-index:150;
+  background:var(--bg);
+  flex-direction:column;align-items:center;justify-content:center;
+  gap:16px;text-align:center;padding:32px;
+}
+#progressScreen.show{display:flex}
+.prog-ring{
+  width:60px;height:60px;position:relative;
+}
+.prog-ring svg{transform:rotate(-90deg)}
+.prog-ring circle{
+  fill:none;stroke-width:3;
+  stroke-dasharray:157;
+  transition:stroke-dashoffset 0.4s ease;
+}
+.prog-ring .track{stroke:var(--border2)}
+.prog-ring .fill{stroke:var(--green);stroke-dashoffset:157}
+.prog-label{font-family:var(--sans);font-size:18px;font-weight:800;color:var(--green)}
+.prog-sub{font-family:var(--mono);font-size:10px;color:var(--muted);letter-spacing:0.5px}
+.prog-steps{display:flex;flex-direction:column;gap:4px;margin-top:8px;width:100%;max-width:280px}
+.prog-step{
+  display:flex;align-items:center;gap:8px;
+  font-family:var(--mono);font-size:10px;
+  padding:6px 10px;border-radius:4px;
+  background:var(--bg2);border:1px solid var(--border2);
+  color:var(--muted);transition:all 0.3s;
+}
+.prog-step.done{color:var(--green);border-color:rgba(0,255,170,0.2)}
+.prog-step.current{color:var(--amber);border-color:rgba(255,184,0,0.2);background:rgba(255,184,0,0.05)}
+.prog-step .step-icon{font-size:12px}
+
+/* ── TOAST ── */
+.toast-wrap{
+  position:fixed;bottom:80px;left:50%;transform:translateX(-50%) translateY(10px);
+  z-index:300;opacity:0;transition:all 0.25s;pointer-events:none;
+}
+.toast-wrap.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.toast-inner{
+  font-family:var(--mono);font-size:11px;font-weight:500;
+  padding:8px 20px;border-radius:4px;white-space:nowrap;
+}
+.toast-green{background:rgba(0,255,170,0.15);color:var(--green);border:1px solid rgba(0,255,170,0.3)}
+.toast-red{background:rgba(255,77,106,0.15);color:var(--red);border:1px solid rgba(255,77,106,0.3)}
+
+/* ── EMPTY STATE ── */
+.empty{
+  text-align:center;padding:32px 16px;
+  font-family:var(--mono);font-size:11px;color:var(--muted);
+  border:1px dashed var(--border2);border-radius:8px;
+}
+.empty-icon{font-size:32px;margin-bottom:8px}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- TOPBAR -->
+  <div id="topbar">
+    <div>
+      <div class="logo-mark">NEXUS</div>
+      <div class="logo-sub">AI COMPANY OS v1.0</div>
+    </div>
+    <div class="topbar-sep"></div>
+    <div id="clock" style="margin-right:8px"></div>
+    <div class="status-dot"></div>
+  </div>
+
+  <!-- TABS -->
+  <div id="tabs">
+    <div class="tab active" onclick="showTab('dashboard')">📊 대시보드</div>
+    <div class="tab" onclick="showTab('meeting')">🤖 회의실</div>
+    <div class="tab" onclick="showTab('approvals')">✅ 승인대기 <span class="tab-badge" id="approvalCount">0</span></div>
+    <div class="tab" onclick="showTab('products')">📦 제품</div>
+    <div class="tab" onclick="showTab('log')">📋 활동로그</div>
+  </div>
+
+  <!-- PAGES -->
+  <div id="pages">
+
+    <!-- ── DASHBOARD ── -->
+    <div class="page active" id="page-dashboard">
+      <div class="stat-grid">
+        <div class="stat-box">
+          <div class="stat-label">총 제품 수</div>
+          <div class="stat-val" id="statProducts">0</div>
+          <div class="stat-sub">승인 완료</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">승인 대기</div>
+          <div class="stat-val" style="color:var(--amber)" id="statPending">0</div>
+          <div class="stat-sub">검토 필요</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">AI 회의</div>
+          <div class="stat-val" style="color:var(--blue)" id="statMeetings">0</div>
+          <div class="stat-sub">완료됨</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-label">생성 콘텐츠</div>
+          <div class="stat-val" style="color:var(--purple)" id="statContent">0</div>
+          <div class="stat-sub">총 건수</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">AI 임원 현황</div>
+        <div class="agent-grid" id="agentGrid">
+          <div class="agent-row" id="ar-ceo" style="color:var(--amber)">
+            <span class="agent-emoji">👩‍💼</span>
+            <div class="agent-info">
+              <div class="agent-name">알렉사</div>
+              <div class="agent-role">CEO · 최고경영자</div>
+            </div>
+            <div class="agent-status" style="color:var(--green);border-color:rgba(0,255,170,0.3)">대기중</div>
+          </div>
+          <div class="agent-row" id="ar-cto" style="color:var(--blue)">
+            <span class="agent-emoji">👨‍💻</span>
+            <div class="agent-info">
+              <div class="agent-name">마커스</div>
+              <div class="agent-role">CTO · 최고기술책임자</div>
+            </div>
+            <div class="agent-status" style="color:var(--green);border-color:rgba(0,255,170,0.3)">대기중</div>
+          </div>
+          <div class="agent-row" id="ar-cmo" style="color:var(--purple)">
+            <span class="agent-emoji">👩‍🎨</span>
+            <div class="agent-info">
+              <div class="agent-name">소피아</div>
+              <div class="agent-role">CMO · 최고마케팅책임자</div>
+            </div>
+            <div class="agent-status" style="color:var(--green);border-color:rgba(0,255,170,0.3)">대기중</div>
+          </div>
+          <div class="agent-row" id="ar-cfo" style="color:var(--green)">
+            <span class="agent-emoji">👨‍💼</span>
+            <div class="agent-info">
+              <div class="agent-name">제임스</div>
+              <div class="agent-role">CFO · 최고재무책임자</div>
+            </div>
+            <div class="agent-status" style="color:var(--green);border-color:rgba(0,255,170,0.3)">대기중</div>
+          </div>
+          <div class="agent-row" id="ar-prod" style="color:var(--red)">
+            <span class="agent-emoji">🛠</span>
+            <div class="agent-info">
+              <div class="agent-name">카이</div>
+              <div class="agent-role">CPO · 제품총괄</div>
+            </div>
+            <div class="agent-status" style="color:var(--green);border-color:rgba(0,255,170,0.3)">대기중</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">빠른 실행</div>
+        <div style="display:flex;flex-direction:column;gap:8px">
+          <button class="big-btn big-btn-green" onclick="showTab('meeting')">
+            🤖 AI 임원 회의 소집
+          </button>
+          <button class="big-btn big-btn-outline" style="border:1px solid" onclick="showTab('approvals')">
+            ✅ 승인 대기 검토하기
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── MEETING ROOM ── -->
+    <div class="page" id="page-meeting">
+      <div class="card">
+        <div class="card-title">회의 유형 선택</div>
+        <div style="display:flex;flex-direction:column;gap:8px" id="meetingTypes">
+          <button class="big-btn big-btn-green" onclick="startMeeting('product')" id="btnProduct">
+            📦 신규 디지털 제품 기획
+          </button>
+          <button class="big-btn" style="background:rgba(77,166,255,0.1);color:var(--blue);border:1px solid rgba(77,166,255,0.2)" onclick="startMeeting('content')" id="btnContent">
+            ✍️ 판매용 콘텐츠 제작
+          </button>
+          <button class="big-btn" style="background:rgba(176,109,255,0.1);color:var(--purple);border:1px solid rgba(176,109,255,0.2)" onclick="startMeeting('consulting')" id="btnConsulting">
+            📊 컨설팅 보고서 제작
+          </button>
+          <button class="big-btn" style="background:rgba(255,184,0,0.1);color:var(--amber);border:1px solid rgba(255,184,0,0.2)" onclick="startMeeting('strategy')" id="btnStrategy">
+            🎯 성장 전략 수립
+          </button>
+        </div>
+      </div>
+
+      <div class="card" style="flex:1;display:flex;flex-direction:column;min-height:300px">
+        <div class="card-title">실시간 회의록</div>
+        <div id="chatFeed">
+          <div class="empty">
+            <div class="empty-icon">💬</div>
+            회의를 시작하면 AI 임원들의 실시간 토론이 여기에 표시됩니다
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── APPROVALS ── -->
+    <div class="page" id="page-approvals">
+      <div class="card">
+        <div class="card-title">오너 승인 대기</div>
+        <div id="approvalList">
+          <div class="empty">
+            <div class="empty-icon">✅</div>
+            승인 대기 항목이 없습니다
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── PRODUCTS ── -->
+    <div class="page" id="page-products">
+      <div class="card">
+        <div class="card-title">승인된 제품 · 콘텐츠</div>
+        <div id="productList" style="display:flex;flex-direction:column;gap:10px">
+          <div class="empty">
+            <div class="empty-icon">📦</div>
+            AI가 만든 제품이 승인되면 여기에 표시됩니다
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── LOG ── -->
+    <div class="page" id="page-log">
+      <div class="card">
+        <div class="card-title">활동 로그</div>
+        <div id="logList" style="display:flex;flex-direction:column;gap:4px">
+          <div class="empty">
+            <div class="empty-icon">📋</div>
+            아직 기록이 없습니다
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /pages -->
+</div><!-- /app -->
+
+<!-- MODAL -->
+<div id="modal">
+  <div class="modal-header">
+    <div class="modal-title" id="modalTitle">상세 내용</div>
+    <button class="modal-close" onclick="closeModal()">✕</button>
+  </div>
+  <div id="modalContent"></div>
+  <div id="modalActions"></div>
+</div>
+
+<!-- PROGRESS -->
+<div id="progressScreen">
+  <div class="prog-ring">
+    <svg width="60" height="60" viewBox="0 0 60 60">
+      <circle class="track" cx="30" cy="30" r="25"/>
+      <circle class="fill" id="progCircle" cx="30" cy="30" r="25"/>
+    </svg>
+  </div>
+  <div class="prog-label" id="progLabel">AI 회의 중</div>
+  <div class="prog-sub" id="progSub">잠시만 기다려주세요</div>
+  <div class="prog-steps" id="progSteps"></div>
+</div>
+
+<!-- TOAST -->
+<div class="toast-wrap" id="toast">
+  <div class="toast-inner" id="toastInner"></div>
+</div>
+
+<script>
+// ═══════════════════════════════════
+// STATE
+// ═══════════════════════════════════
+const state = {
+  meetings: 0,
+  products: [],      // approved
+  approvals: [],     // pending
+  contentCount: 0,
+  logs: [],
+  isBusy: false,
+};
+
+const AGENTS = {
+  ceo:  {name:"알렉사 CEO", role:"최고경영자",      emoji:"👩‍💼", color:"var(--amber)"},
+  cto:  {name:"마커스 CTO", role:"최고기술책임자",  emoji:"👨‍💻", color:"var(--blue)"},
+  cmo:  {name:"소피아 CMO", role:"최고마케팅책임자",emoji:"👩‍🎨", color:"var(--purple)"},
+  cfo:  {name:"제임스 CFO", role:"최고재무책임자",  emoji:"👨‍💼", color:"var(--green)"},
+  prod: {name:"카이 CPO",   role:"제품총괄",        emoji:"🛠",  color:"var(--red)"},
+};
+
+// ═══════════════════════════════════
+// CLAUDE API
+// ═══════════════════════════════════
+async function ai(system, user, tokens=800) {
+  const r = await fetch("https://api.anthropic.com/v1/messages", {
+    method:"POST",
+    headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({
+      model:"claude-sonnet-4-20250514",
+      max_tokens:tokens,
+      system, messages:[{role:"user",content:user}]
+    })
+  });
+  const d = await r.json();
+  return d.content?.[0]?.text || "";
+}
+
+async function aiJSON(system, user, tokens=1200) {
+  const txt = await ai(system + "\n\n반드시 순수 JSON만 출력하세요. 마크다운 없이.", user, tokens);
+  try { return JSON.parse(txt.replace(/```json|```/g,"").trim()); }
+  catch { return null; }
+}
+
+// ═══════════════════════════════════
+// UI HELPERS
+// ═══════════════════════════════════
+function showTab(id) {
+  document.querySelectorAll('.tab').forEach((t,i)=>{
+    const ids=['dashboard','meeting','approvals','products','log'];
+    t.classList.toggle('active', ids[i]===id);
+  });
+  document.querySelectorAll('.page').forEach(p=>{
+    p.classList.toggle('active', p.id==='page-'+id);
+  });
+}
+
+function addChat(agentId, text, type="speech") {
+  const feed = document.getElementById("chatFeed");
+  const empties = feed.querySelectorAll('.empty');
+  empties.forEach(e=>e.remove());
+
+  const a = AGENTS[agentId];
+  const now = new Date().toLocaleTimeString("ko-KR",{hour:"2-digit",minute:"2-digit"});
+  const wrap = document.createElement("div");
+
+  if(type==="system"){
+    wrap.className="chat-system"; wrap.textContent=text;
+  } else if(type==="announce"){
+    wrap.className="chat-announce"; wrap.textContent=text;
+  } else {
+    wrap.className="chat-msg";
+    wrap.innerHTML=`
+      <div class="chat-ava" style="color:${a.color};border-color:${a.color}">${a.emoji}</div>
+      <div class="chat-body">
+        <div class="chat-meta">
+          <span class="chat-author" style="color:${a.color}">${a.name}</span>
+          <span class="chat-time">${now}</span>
+        </div>
+        <div class="chat-text" style="border-color:${a.color}">${text}</div>
+      </div>`;
+  }
+  feed.appendChild(wrap);
+  feed.scrollTop = feed.scrollHeight;
+}
+
+let thinkingEl = null;
+function setThinking(agentId) {
+  if(thinkingEl) thinkingEl.remove();
+  // reset all agent rows
+  Object.keys(AGENTS).forEach(id=>{
+    const row=document.getElementById("ar-"+id);
+    if(!row)return;
+    row.classList.remove("active-agent");
+    const s=row.querySelector(".agent-status");
+    if(s){s.textContent="대기중";s.style.color="var(--green)";s.style.borderColor="rgba(0,255,170,0.3)"}
+  });
+  if(!agentId)return;
+  const row=document.getElementById("ar-"+agentId);
+  if(row){
+    row.classList.add("active-agent");
+    const s=row.querySelector(".agent-status");
+    if(s){s.textContent="작업중";s.style.color="var(--amber)";s.style.borderColor="rgba(255,184,0,0.3)"}
+  }
+  const feed=document.getElementById("chatFeed");
+  thinkingEl=document.createElement("div");
+  thinkingEl.className="thinking-bar";
+  thinkingEl.innerHTML=`<span style="color:${AGENTS[agentId].color}">${AGENTS[agentId].name}</span> 분석 중 <span class="t-dots"><span></span><span></span><span></span></span>`;
+  feed.appendChild(thinkingEl);
+  feed.scrollTop=feed.scrollHeight;
+}
+
+function clearThinking(){
+  if(thinkingEl){thinkingEl.remove();thinkingEl=null;}
+  Object.keys(AGENTS).forEach(id=>{
+    const row=document.getElementById("ar-"+id);
+    if(!row)return;
+    row.classList.remove("active-agent");
+    const s=row.querySelector(".agent-status");
+    if(s){s.textContent="대기중";s.style.color="var(--green)";s.style.borderColor="rgba(0,255,170,0.3)"}
+  });
+}
+
+function toast(msg, type="green"){
+  const w=document.getElementById("toast");
+  const i=document.getElementById("toastInner");
+  i.textContent=msg;
+  i.className="toast-inner toast-"+type;
+  w.classList.add("show");
+  setTimeout(()=>w.classList.remove("show"),2800);
+}
+
+function addLog(msg, type="info"){
+  const now=new Date().toLocaleTimeString("ko-KR",{hour:"2-digit",minute:"2-digit",second:"2-digit"});
+  state.logs.unshift({msg,type,time:now});
+  renderLog();
+}
+
+function renderLog(){
+  const el=document.getElementById("logList");
+  if(!state.logs.length){el.innerHTML='<div class="empty"><div class="empty-icon">📋</div>아직 기록이 없습니다</div>';return;}
+  el.innerHTML=state.logs.slice(0,50).map(l=>`
+    <div class="log-entry log-${l.type}">
+      <span class="log-time">${l.time}</span>${l.msg}
+    </div>`).join("");
+}
+
+function updateStats(){
+  document.getElementById("statProducts").textContent=state.products.length;
+  document.getElementById("statPending").textContent=state.approvals.length;
+  document.getElementById("statMeetings").textContent=state.meetings;
+  document.getElementById("statContent").textContent=state.contentCount;
+  document.getElementById("approvalCount").textContent=state.approvals.length;
+}
+
+function setProgress(label, sub, pct, steps, currentStep){
+  const s=document.getElementById("progressScreen");
+  s.classList.add("show");
+  document.getElementById("progLabel").textContent=label;
+  document.getElementById("progSub").textContent=sub;
+  const offset=157-(157*(pct/100));
+  document.getElementById("progCircle").style.strokeDashoffset=offset;
+  if(steps){
+    document.getElementById("progSteps").innerHTML=steps.map((st,i)=>`
+      <div class="prog-step ${i<currentStep?'done':i===currentStep?'current':''}">
+        <span class="step-icon">${i<currentStep?'✓':i===currentStep?'▶':'○'}</span>${st}
+      </div>`).join("");
+  }
+}
+
+function hideProgress(){ document.getElementById("progressScreen").classList.remove("show"); }
+
+// ═══════════════════════════════════
+// APPROVAL SYSTEM
+// ═══════════════════════════════════
+function addApproval(item){
+  state.approvals.push({...item, id:Date.now()});
+  renderApprovals();
+  updateStats();
+  addLog(`승인 요청: ${item.title}`, "warn");
+}
+
+function renderApprovals(){
+  const el=document.getElementById("approvalList");
+  if(!state.approvals.length){
+    el.innerHTML='<div class="empty"><div class="empty-icon">✅</div>모든 항목이 처리되었습니다</div>';
+    return;
+  }
+  el.innerHTML="";
+  state.approvals.forEach(item=>{
+    const div=document.createElement("div");
+    div.className="approval-item";
+    div.innerHTML=`
+      <div class="approval-header">
+        <div>
+          <div class="approval-type">${item.type}</div>
+          <div class="approval-title">${item.title}</div>
+        </div>
+      </div>
+      <div class="approval-desc">${item.desc}</div>
+      <div class="approval-meta">
+        ${(item.tags||[]).map(t=>`<span class="meta-tag">${t}</span>`).join("")}
+      </div>
+      <div class="approval-actions">
+        <button class="btn-approve" onclick="approve(${item.id})">✅ 승인</button>
+        <button class="btn-reject" onclick="reject(${item.id})">❌ 반려</button>
+        ${item.content?`<button class="btn-sm btn-blue" onclick="viewContent(${item.id})">📄 내용 보기</button>`:""}
+      </div>`;
+    el.appendChild(div);
+  });
+}
+
+function approve(id){
+  const item=state.approvals.find(a=>a.id===id);
+  if(!item)return;
+  state.approvals=state.approvals.filter(a=>a.id!==id);
+  state.products.push({...item, approvedAt:new Date().toLocaleString("ko-KR")});
+  state.contentCount++;
+  renderApprovals();
+  renderProducts();
+  updateStats();
+  addLog(`✅ 승인됨: ${item.title}`, "success");
+  toast("✅ 승인되었습니다!");
+}
+
+function reject(id){
+  const item=state.approvals.find(a=>a.id===id);
+  if(!item)return;
+  state.approvals=state.approvals.filter(a=>a.id!==id);
+  renderApprovals();
+  updateStats();
+  addLog(`❌ 반려됨: ${item.title}`, "warn");
+  toast("반려되었습니다", "red");
+}
+
+function viewContent(id){
+  const item=[...state.approvals,...state.products].find(a=>a.id===id);
+  if(!item)return;
+  openModal(item.title, item.content, [
+    `<button class="btn-sm btn-green" onclick="downloadTxt('${item.title}',${item.id})">💾 TXT 저장</button>`,
+    item.type==="컨설팅 보고서"?`<button class="btn-sm btn-blue" onclick="makePDF(${item.id})">📄 PDF 저장</button>`:"",
+  ].join(""));
+}
+
+function renderProducts(){
+  const el=document.getElementById("productList");
+  if(!state.products.length){
+    el.innerHTML='<div class="empty"><div class="empty-icon">📦</div>AI가 만든 제품이 승인되면 여기에 표시됩니다</div>';
+    return;
+  }
+  el.innerHTML="";
+  state.products.forEach(p=>{
+    const div=document.createElement("div");
+    div.className="product-item";
+    div.innerHTML=`
+      <div class="product-header">
+        <div class="product-name">${p.title}</div>
+        <div class="product-price">${p.price||"가격 미설정"}</div>
+      </div>
+      <div class="product-desc">${p.desc}</div>
+      <div class="approval-meta">
+        ${(p.tags||[]).map(t=>`<span class="meta-tag">${t}</span>`).join("")}
+        <span class="meta-tag" style="color:var(--muted)">승인: ${p.approvedAt}</span>
+      </div>
+      <div class="product-actions">
+        ${p.content?`<button class="btn-sm btn-green" onclick="viewContent(${p.id})">📄 내용 보기</button>`:""}
+        <button class="btn-sm btn-blue" onclick="makeSalePage(${p.id})">🛒 판매 페이지 생성</button>
+        ${p.type==="컨설팅 보고서"?`<button class="btn-sm btn-amber" onclick="makePDF(${p.id})">📄 PDF</button>`:""}
+      </div>`;
+    el.appendChild(div);
+  });
+}
+
+// ═══════════════════════════════════
+// MODAL
+// ═══════════════════════════════════
+function openModal(title, content, actionsHTML=""){
+  document.getElementById("modalTitle").textContent=title;
+  document.getElementById("modalContent").textContent=content;
+  document.getElementById("modalActions").innerHTML=actionsHTML;
+  document.getElementById("modal").classList.add("open");
+}
+function closeModal(){ document.getElementById("modal").classList.remove("open"); }
+
+// ═══════════════════════════════════
+// MEETING FLOWS
+// ═══════════════════════════════════
+async function startMeeting(type) {
+  if(state.isBusy){ toast("현재 회의 진행 중입니다","red"); return; }
+  state.isBusy=true;
+
+  // Disable all meeting buttons
+  ["btnProduct","btnContent","btnConsulting","btnStrategy"].forEach(id=>{
+    const b=document.getElementById(id);
+    if(b){b.disabled=true;b.style.opacity="0.4";}
+  });
+
+  // Clear chat
+  document.getElementById("chatFeed").innerHTML="";
+  showTab("meeting");
+
+  const typeLabel = {product:"신규 디지털 제품 기획",content:"판매용 콘텐츠 제작",consulting:"컨설팅 보고서 제작",strategy:"성장 전략 수립"}[type];
+  addLog(`회의 시작: ${typeLabel}`, "info");
+
+  if(type==="product") await meetingProduct();
+  else if(type==="content") await meetingContent();
+  else if(type==="consulting") await meetingConsulting();
+  else if(type==="strategy") await meetingStrategy();
+
+  state.meetings++;
+  updateStats();
+  state.isBusy=false;
+  ["btnProduct","btnContent","btnConsulting","btnStrategy"].forEach(id=>{
+    const b=document.getElementById(id);
+    if(b){b.disabled=false;b.style.opacity="1";}
+  });
+  clearThinking();
+  hideProgress();
+}
+
+// ── PRODUCT MEETING ──
+async function meetingProduct() {
+  const steps=["아이디어 발굴","시장 분석","제품 설계","가격 책정","승인 요청"];
+  setProgress("제품 기획 회의",`AI 임원들이 토론 중`,10,steps,0);
+  addChat("ceo","제품 기획 회의를 시작합니다. 마커스, 먼저 시장 기회를 분석해주세요.","announce");
+
+  setThinking("cto"); setProgress("제품 기획",`CTO 시장 분석 중`,20,steps,0);
+  const market = await ai(`당신은 테크 스타트업 CTO 마커스입니다. 예리하고 데이터 지향적입니다. 한국어 3-4문장.`,
+    `현재 AI/디지털 시장에서 가장 수익성 있는 언더서브드 니치를 분석하고, 우리가 즉시 만들 수 있는 디지털 제품 아이디어를 제안해주세요. 구체적인 타겟 고객과 문제점을 포함하세요.`);
+  clearThinking(); addChat("cto", market);
+
+  setThinking("cmo"); setProgress("제품 기획",`CMO 마케팅 분석 중`,40,steps,1);
+  const mkt = await ai(`당신은 스타트업 CMO 소피아입니다. 고객 심리에 밝습니다. 한국어 3문장.`,
+    `CTO 분석: "${market}"\n이 제품의 목표 고객이 실제로 돈을 낼 이유와 마케팅 포지셔닝을 말해주세요.`);
+  clearThinking(); addChat("cmo", mkt);
+
+  setThinking("prod"); setProgress("제품 기획",`CPO 제품 설계 중`,60,steps,2);
+  const design = await ai(`당신은 스타트업 CPO 카이입니다. 제품을 실제로 만드는 사람입니다. 한국어 3-4문장.`,
+    `시장 분석: "${market}"\n마케팅 인사이트: "${mkt}"\n구체적인 제품명, 핵심 기능 3가지, 형태(PDF/템플릿/가이드/도구 등)를 설계해주세요.`);
+  clearThinking(); addChat("prod", design);
+
+  setThinking("cfo"); setProgress("제품 기획",`CFO 가격 책정 중`,80,steps,3);
+  const price = await ai(`당신은 스타트업 CFO 제임스입니다. 수익 최적화 전문가입니다. 한국어 2-3문장. 구체적인 가격($또는 ₩)을 반드시 포함하세요.`,
+    `제품: "${design}"\n이 제품의 최적 가격 책정 전략과 구체적인 권장가를 제시해주세요.`);
+  clearThinking(); addChat("cfo", price);
+
+  setThinking("ceo"); setProgress("제품 기획",`CEO 최종 결정 중`,90,steps,4);
+  const decision = await ai(`당신은 스타트업 CEO 알렉사입니다. 결단력 있습니다. 한국어 2문장.`,
+    `CTO:${market}\nCMO:${mkt}\nCPO:${design}\nCFO:${price}\nCEO로서 이 제품을 진행할지 최종 결정하고, 핵심 메시지를 하나 정하세요.`);
+  clearThinking(); addChat("ceo", decision);
+
+  // Generate actual product content
+  setProgress("제품 제작",`실제 제품 콘텐츠 생성 중`,95,steps,4);
+  addChat("prod","제품 콘텐츠를 실제로 제작합니다...","announce");
+
+  const productJSON = await aiJSON(
+    `당신은 디지털 제품 전문가입니다. JSON만 출력하세요.`,
+    `다음 논의를 바탕으로 즉시 판매 가능한 디지털 제품 패키지를 JSON으로 만드세요:
+CTO:${market}
+CMO:${mkt}
+CPO:${design}
+CFO:${price}
+
+JSON 형식:
+{
+  "title": "제품명",
+  "type": "디지털 제품",
+  "desc": "2-3줄 판매 설명",
+  "price": "가격",
+  "tags": ["태그1","태그2","태그3"],
+  "content": "실제 제품 본문 내용 (구매자가 받는 가이드/템플릿/체크리스트 등 실제 내용을 500자 이상 완성해주세요)",
+  "salesPage": "판매 페이지용 마케팅 카피 (200자)"
+}`, 1500);
+
+  clearThinking();
+  if(productJSON) {
+    addChat("ceo", `✅ 제품 "${productJSON.title}" 완성! 오너님의 승인을 기다립니다.`, "announce");
+    addApproval(productJSON);
+    toast("📦 새 제품이 승인 대기 중입니다!");
+    showTab("approvals");
+  }
+  hideProgress();
+}
+
+// ── CONTENT MEETING ──
+async function meetingContent() {
+  const steps=["주제 선정","구성 기획","콘텐츠 작성","검토 및 수정","승인 요청"];
+  setProgress("콘텐츠 제작",`AI가 작성 중`,10,steps,0);
+  addChat("cmo","판매용 콘텐츠 제작 회의를 시작합니다.","announce");
+
+  setThinking("cmo"); setProgress("콘텐츠 제작",`CMO 주제 분석 중`,20,steps,0);
+  const topic = await ai(`당신은 CMO 소피아입니다. 콘텐츠 마케터입니다. 한국어 3문장.`,
+    `지금 가장 잘 팔리는 콘텐츠 유형(뉴스레터, 전자책, 프롬프트 팩, 체크리스트 등)을 분석하고 즉시 제작할 수 있는 구체적인 주제를 제안해주세요.`);
+  clearThinking(); addChat("cmo", topic);
+
+  setThinking("prod"); setProgress("콘텐츠 제작",`CPO 구성 기획 중`,40,steps,1);
+  const structure = await ai(`당신은 CPO 카이입니다. 콘텐츠 구조 전문가입니다. 한국어 3-4문장.`,
+    `주제: "${topic}"\n이 콘텐츠의 목차/구성을 설계하고, 독자가 얻을 핵심 가치를 정의해주세요.`);
+  clearThinking(); addChat("prod", structure);
+
+  setThinking("cto"); setProgress("콘텐츠 제작",`CTO 기술 검토 중`,55,steps,2);
+  const tech = await ai(`당신은 CTO 마커스입니다. 기술적 정확성을 확인합니다. 한국어 2문장.`,
+    `콘텐츠 구성: "${structure}"\n기술적으로 정확하고 실용적인지 검토하고 보완점을 말해주세요.`);
+  clearThinking(); addChat("cto", tech);
+
+  setThinking("cfo"); setProgress("콘텐츠 제작",`CFO 수익성 검토 중`,70,steps,3);
+  const pricing = await ai(`당신은 CFO 제임스입니다. 구체적인 가격을 제시하세요. 한국어 2문장.`,
+    `이 콘텐츠: "${topic}"\n적정 판매 가격과 수익 극대화 방법을 알려주세요.`);
+  clearThinking(); addChat("cfo", pricing);
+
+  setProgress("콘텐츠 제작",`실제 콘텐츠 작성 중...`,85,steps,4);
+  addChat("cmo","지금 실제 콘텐츠를 작성합니다...","announce");
+
+  const contentJSON = await aiJSON(
+    `당신은 전문 콘텐츠 크리에이터입니다. JSON만 출력하세요.`,
+    `다음 기획을 바탕으로 즉시 판매 가능한 완성 콘텐츠를 JSON으로 만드세요:
+주제: ${topic}
+구성: ${structure}
+검토: ${tech}
+가격: ${pricing}
+
+JSON:
+{
+  "title": "콘텐츠 제목",
+  "type": "판매 콘텐츠",
+  "desc": "콘텐츠 설명 2-3줄",
+  "price": "가격",
+  "tags": ["태그1","태그2","태그3"],
+  "content": "실제 판매할 콘텐츠 전문 (800자 이상, 구매자가 바로 활용할 수 있는 완성된 내용)",
+  "salesPage": "판매 카피 200자"
+}`, 2000);
+
+  clearThinking();
+  if(contentJSON) {
+    addChat("cmo", `✅ 콘텐츠 "${contentJSON.title}" 완성! 오너님 승인 대기 중.`, "announce");
+    addApproval(contentJSON);
+    toast("✍️ 새 콘텐츠가 승인 대기 중입니다!");
+    showTab("approvals");
+  }
+  hideProgress();
+}
+
+// ── CONSULTING MEETING ──
+async function meetingConsulting() {
+  const steps=["산업 분석","문제 진단","솔루션 설계","보고서 작성","승인 요청"];
+  setProgress("컨설팅 보고서",`AI 분석 중`,10,steps,0);
+  addChat("ceo","컨설팅 보고서를 작성합니다. 우선 시장에서 가장 수요가 높은 분야를 선정합니다.","announce");
+
+  setThinking("cto"); setProgress("컨설팅 보고서",`시장 분석 중`,25,steps,0);
+  const analysis = await ai(`당신은 McKinsey급 컨설턴트 CTO 마커스입니다. 한국어 4문장.`,
+    `현재 중소기업이나 스타트업이 가장 절실하게 필요로 하는 AI/디지털 전환 관련 컨설팅 주제를 선정하고, 그 문제의 심각성을 데이터 기반으로 설명해주세요.`);
+  clearThinking(); addChat("cto", analysis);
+
+  setThinking("cmo"); setProgress("컨설팅 보고서",`고객 분석 중`,50,steps,1);
+  const client = await ai(`당신은 CMO 소피아입니다. 고객 분석가입니다. 한국어 3문장.`,
+    `분석: "${analysis}"\n이 보고서를 구매할 이상적인 고객(페르소나)과 그들의 핵심 고통점을 설명해주세요.`);
+  clearThinking(); addChat("cmo", client);
+
+  setThinking("cfo"); setProgress("컨설팅 보고서",`가격 전략 중`,70,steps,3);
+  const price = await ai(`당신은 CFO 제임스입니다. 컨설팅 가격 전문가입니다. 한국어 2문장.`,
+    `이 컨설팅 보고서의 적정 가격과 포지셔닝 전략을 말해주세요.`);
+  clearThinking(); addChat("cfo", price);
+
+  setProgress("컨설팅 보고서",`보고서 작성 중...`,85,steps,3);
+  addChat("ceo","전문 컨설팅 보고서를 작성합니다...","announce");
+
+  const reportJSON = await aiJSON(
+    `당신은 McKinsey 수준의 전략 컨설턴트입니다. JSON만 출력하세요.`,
+    `다음을 바탕으로 판매 가능한 컨설팅 보고서를 작성하세요:
+분석: ${analysis}
+고객: ${client}
+가격: ${price}
+
+JSON:
+{
+  "title": "보고서 제목",
+  "type": "컨설팅 보고서",
+  "desc": "보고서 설명 2-3줄",
+  "price": "가격",
+  "tags": ["태그1","태그2","태그3"],
+  "content": "보고서 전문 (1000자 이상. Executive Summary, 현황 분석, 핵심 문제, 권장 솔루션, 실행 로드맵, 예상 ROI 포함. 전문적이고 실용적인 내용)",
+  "salesPage": "판매 카피 200자"
+}`, 2500);
+
+  clearThinking();
+  if(reportJSON) {
+    addChat("ceo", `✅ 보고서 "${reportJSON.title}" 완성! 오너님 승인 요청.`, "announce");
+    addApproval(reportJSON);
+    toast("📊 컨설팅 보고서가 승인 대기 중입니다!");
+    showTab("approvals");
+  }
+  hideProgress();
+}
+
+// ── STRATEGY MEETING ──
+async function meetingStrategy() {
+  const steps=["현황 진단","기회 분석","전략 수립","실행 계획","승인 요청"];
+  setProgress("성장 전략",`전략 수립 중`,10,steps,0);
+  addChat("ceo","성장 전략 수립 회의를 시작합니다.","announce");
+
+  setThinking("ceo"); setProgress("성장 전략",`CEO 비전 수립 중`,20,steps,0);
+  const vision = await ai(`당신은 CEO 알렉사입니다. 전략적 리더입니다. 한국어 3-4문장.`,
+    `우리 AI 디지털 콘텐츠 회사의 현재 상황(초기 단계, 제품 판매 시작)을 진단하고, 향후 6개월 성장 목표를 설정해주세요.`);
+  clearThinking(); addChat("ceo", vision);
+
+  setThinking("cmo"); setProgress("성장 전략",`CMO 채널 분석 중`,45,steps,1);
+  const channels = await ai(`당신은 CMO 소피아입니다. 그로스 해커입니다. 한국어 4문장.`,
+    `비전: "${vision}"\n디지털 제품 판매를 위한 최적 마케팅 채널(Gumroad, 크몽, 클래스101, SNS 등)을 분석하고 초기 트래픽 획득 전략을 구체적으로 제시해주세요.`);
+  clearThinking(); addChat("cmo", channels);
+
+  setThinking("cfo"); setProgress("성장 전략",`CFO 재무 계획 중`,65,steps,2);
+  const finance = await ai(`당신은 CFO 제임스입니다. 한국어 3-4문장. 구체적 수치 포함.`,
+    `비전: "${vision}"\n채널: "${channels}"\n6개월 매출 목표, 제품 포트폴리오 전략, 수익 다각화 방안을 수치와 함께 제시해주세요.`);
+  clearThinking(); addChat("cfo", finance);
+
+  setThinking("cto"); setProgress("성장 전략",`CTO 자동화 전략 중`,80,steps,3);
+  const auto = await ai(`당신은 CTO 마커스입니다. 자동화 전문가입니다. 한국어 3문장.`,
+    `우리 AI 회사의 콘텐츠 생산과 판매를 자동화하기 위한 기술 전략을 제시해주세요.`);
+  clearThinking(); addChat("cto", auto);
+
+  setProgress("성장 전략",`전략 문서 작성 중`,90,steps,4);
+  const stratJSON = await aiJSON(
+    `당신은 전략 기획자입니다. JSON만 출력하세요.`,
+    `다음 논의를 바탕으로 실행 가능한 성장 전략 문서를 JSON으로 만드세요:
+CEO:${vision} CMO:${channels} CFO:${finance} CTO:${auto}
+
+JSON:
+{
+  "title": "6개월 성장 전략 플랜",
+  "type": "전략 문서",
+  "desc": "설명 2-3줄",
+  "price": "내부 문서 (무료)",
+  "tags": ["전략","성장","6개월"],
+  "content": "상세 전략 문서 전문 (800자 이상. 비전, 목표 KPI, 월별 마일스톤, 채널 전략, 재무 계획, 자동화 로드맵 포함)",
+  "salesPage": ""
+}`, 2000);
+
+  clearThinking();
+  if(stratJSON){
+    addChat("ceo", `✅ 전략 문서 완성! 오너님 확인 요청.`, "announce");
+    addApproval(stratJSON);
+    toast("🎯 성장 전략이 승인 대기 중입니다!");
+    showTab("approvals");
+  }
+  hideProgress();
+}
+
+// ═══════════════════════════════════
+// SALE PAGE & DOWNLOADS
+// ═══════════════════════════════════
+async function makeSalePage(id) {
+  const item=[...state.products,...state.approvals].find(a=>a.id===id);
+  if(!item)return;
+  toast("판매 페이지 생성 중...");
+
+  const html = `<!DOCTYPE html>
+<html lang="ko">
+<head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>${item.title}</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Apple SD Gothic Neo',sans-serif;background:#0a0a0f;color:#d4dde8;min-height:100vh}
+.hero{padding:60px 24px;text-align:center;background:linear-gradient(135deg,#0d1117,#131a22);border-bottom:1px solid rgba(0,255,170,0.1)}
+.badge{display:inline-block;padding:4px 14px;border-radius:20px;background:rgba(0,255,170,0.1);color:#00ffaa;border:1px solid rgba(0,255,170,0.3);font-size:12px;margin-bottom:16px}
+h1{font-size:28px;font-weight:800;line-height:1.3;margin-bottom:12px}
+.sub{color:#6b7280;font-size:15px;line-height:1.6;margin-bottom:32px}
+.price{font-size:42px;font-weight:800;color:#00ffaa;margin-bottom:8px}
+.cta{display:inline-block;background:#00ffaa;color:#000;padding:16px 40px;border-radius:8px;font-size:16px;font-weight:800;text-decoration:none;margin-bottom:8px}
+.section{padding:32px 24px;max-width:600px;margin:0 auto}
+h2{font-size:18px;font-weight:700;margin-bottom:16px;color:#00ffaa}
+.content-box{background:#0d1117;border:1px solid rgba(255,255,255,0.06);border-radius:8px;padding:20px;font-size:13px;line-height:1.8;white-space:pre-wrap}
+.tag{display:inline-block;padding:3px 10px;border-radius:4px;background:#131a22;border:1px solid rgba(255,255,255,0.06);font-size:11px;color:#6b7280;margin:2px}
+footer{text-align:center;padding:32px;color:#4a5568;font-size:11px;border-top:1px solid rgba(255,255,255,0.04)}
+</style></head>
+<body>
+<div class="hero">
+  <div class="badge">${item.type}</div>
+  <h1>${item.title}</h1>
+  <p class="sub">${item.salesPage||item.desc}</p>
+  <div class="price">${item.price}</div>
+  <p style="color:#4a5568;font-size:12px;margin-bottom:24px">즉시 다운로드 · 디지털 제품</p>
+  <a href="#" class="cta">지금 구매하기</a>
+  <div style="margin-top:12px">
+    ${(item.tags||[]).map(t=>`<span class="tag">${t}</span>`).join("")}
+  </div>
+</div>
+<div class="section">
+  <h2>// 제품 소개</h2>
+  <div class="content-box">${item.content||item.desc}</div>
+</div>
+<footer>NEXUS AI Company · Made by AI Agents · ${new Date().toLocaleDateString("ko-KR")}</footer>
+</body></html>`;
+
+  const blob=new Blob([html],{type:"text/html"});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement("a");
+  a.href=url;
+  a.download=`${item.title}-판매페이지.html`;
+  a.click();
+  URL.revokeObjectURL(url);
+  toast("🛒 판매 페이지 HTML 저장 완료!");
+  addLog(`판매 페이지 생성: ${item.title}`, "success");
+}
+
+function downloadTxt(title, id){
+  const item=[...state.products,...state.approvals].find(a=>a.id===id);
+  if(!item)return;
+  const blob=new Blob([item.content||""],{type:"text/plain;charset=utf-8"});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement("a");
+  a.href=url;a.download=`${title}.txt`;a.click();
+  URL.revokeObjectURL(url);
+  toast("💾 TXT 저장 완료!");
+}
+
+function makePDF(id){
+  const item=[...state.products,...state.approvals].find(a=>a.id===id);
+  if(!item||!item.content)return;
+  try{
+    const {jsPDF}=window.jspdf;
+    const doc=new jsPDF({unit:"mm",format:"a4"});
+    const W=210;
+    doc.setFillColor(8,12,16);doc.rect(0,0,W,297,"F");
+    doc.setFillColor(0,255,170);doc.rect(0,0,W,5,"F");
+    doc.setTextColor(0,255,170);doc.setFontSize(20);doc.setFont("helvetica","bold");
+    const lines=doc.splitTextToSize(item.title,170);
+    doc.text(lines,20,25);
+    doc.setTextColor(100,120,140);doc.setFontSize(9);doc.setFont("helvetica","normal");
+    doc.text(`${item.type} · NEXUS AI Company · ${new Date().toLocaleDateString("ko-KR")}`,20,25+lines.length*8);
+    doc.setDrawColor(0,255,170);doc.setLineWidth(0.3);
+    doc.line(20,32+lines.length*8,190,32+lines.length*8);
+    let y=42+lines.length*8;
+    doc.setTextColor(180,190,200);doc.setFontSize(10);doc.setFont("helvetica","normal");
+    const contentLines=doc.splitTextToSize(item.content,170);
+    contentLines.forEach(line=>{
+      if(y>275){doc.addPage();doc.setFillColor(8,12,16);doc.rect(0,0,W,297,"F");y=20;}
+      doc.text(line,20,y);y+=6;
+    });
+    doc.setFillColor(0,255,170);doc.rect(0,292,W,5,"F");
+    doc.save(`${item.title}.pdf`);
+    toast("📄 PDF 저장 완료!");
+    addLog(`PDF 생성: ${item.title}`,"success");
+  } catch(e){ toast("PDF 오류: "+e.message,"red"); }
+}
+
+// ═══════════════════════════════════
+// CLOCK
+// ═══════════════════════════════════
+function updateClock(){
+  document.getElementById("clock").textContent=
+    new Date().toLocaleTimeString("ko-KR",{hour:"2-digit",minute:"2-digit",second:"2-digit"});
+}
+setInterval(updateClock,1000); updateClock();
+
+// ═══════════════════════════════════
+// PWA
+// ═══════════════════════════════════
+if('serviceWorker' in navigator){
+  window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+}
+
+// Init
+updateStats();
+addLog("NEXUS AI Company OS 시작됨", "info");
+addLog("AI 임원 5명 대기 중: 알렉사(CEO) 마커스(CTO) 소피아(CMO) 제임스(CFO) 카이(CPO)", "info");
+</script>
+</body>
+</html>
